@@ -13,14 +13,6 @@ An open-source LLM cost optimization platform that helps engineering teams analy
 <a href="ARCHITECTURE.md">Architecture</a> ·
 </p>
 
-<p align="center">
-![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss)
-![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase)
-![Vitest](https://img.shields.io/badge/Tests-Vitest-6E9F18?logo=vitest)
-![License](https://img.shields.io/badge/License-MIT-green)
-</p>
 
 Table of Contents
 Overview

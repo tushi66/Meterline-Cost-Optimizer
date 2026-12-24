@@ -13,30 +13,31 @@ import { Gauge } from "lucide-react";
 const STORAGE_KEY = "meterline_workload_v1";
 
 export default function HomePage() {
-  const [lines, setLines] = useState<WorkloadLine[]>(DEFAULT_WORKLOAD_LINES);
-  const [hydrated, setHydrated] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
-
-  useEffect(() => {
+  const [lines, setLines] = useState<WorkloadLine[]>(() => {
+    if (typeof window === "undefined") return DEFAULT_WORKLOAD_LINES;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setLines(parsed);
+          return parsed;
         }
       }
     } catch {
       // Ignore corrupt localStorage
     }
-    setHydrated(true);
-  }, []);
+    return DEFAULT_WORKLOAD_LINES;
+  });
+
+  const [modalOpen, setModalOpen] = useState(false);
 
   useEffect(() => {
-    if (hydrated) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+    } catch {
+      // Ignore storage quota errors
     }
-  }, [lines, hydrated]);
+  }, [lines]);
 
   const summary = useMemo(() => calculatePortfolio(lines), [lines]);
 

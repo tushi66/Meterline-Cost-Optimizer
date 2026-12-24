@@ -380,7 +380,7 @@ npm.
 Git.
 1. Clone the Repository
 bash
-git clone https://github.com/YOUR_USERNAME/meterline-optimizer.git
+git clone https://github.com/tushi66/Meterline-Cost-Optimizer/
 
 cd meterline-optimizer
 

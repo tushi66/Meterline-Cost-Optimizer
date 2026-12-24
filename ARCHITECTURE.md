@@ -1,17 +1,22 @@
 Meterline Cost Optimizer
 System Architecture & Technical Design Document
-
-Document Version: 1.0
-Status: Technical Design — MVP
-Framework: Next.js 15 · TypeScript
-Architecture Style: Serverless, API-driven, deterministic computation
-Primary Principle: AI-assisted input parsing with deterministic financial computation.
-
+Document Information	Details
+Project	Meterline Cost Optimizer
+Document Version	1.0
+Status	Technical Design — MVP
+Framework	Next.js 15
+Language	TypeScript
+Architecture Style	Serverless, API-driven, deterministic computation
+Database	Supabase PostgreSQL
+Deployment	Vercel
+Primary Principle	AI-assisted input parsing with deterministic financial computation
 1. Executive Summary
 
-Meterline Cost Optimizer is a web-based platform designed to help businesses analyze, optimize, and reduce their AI infrastructure and model API spending.
+Meterline Cost Optimizer is a web-based platform designed to help businesses analyze, optimize, and reduce their AI infrastructure and Large Language Model (LLM) API spending.
 
-The system combines natural-language workload intake with a deterministic TypeScript cost engine. An LLM is used exclusively to translate unstructured user descriptions into structured workload data. All pricing calculations, model selection, optimization strategies, savings calculations, and recommendations are handled through predictable, testable, and auditable TypeScript functions.
+The system combines natural-language workload intake with a deterministic TypeScript cost engine.
+
+An LLM is used exclusively to translate unstructured user descriptions into structured workload data. All pricing calculations, model selection, optimization strategies, savings calculations, and recommendations are handled through predictable, testable, and auditable TypeScript functions.
 
 The architecture prioritizes:
 
@@ -21,6 +26,8 @@ Privacy: Personal information is excluded from public report responses.
 Accessibility: Users can access the calculator without authentication.
 Reliability: AI failures never prevent manual workload configuration.
 Scalability: The MVP can evolve into a distributed serverless architecture.
+Maintainability: Business logic is separated from presentation and infrastructure.
+Testability: Financial calculations are covered by automated tests.
 1.1 Architectural Principles
 Principle	Implementation
 AI isolation	LLM only performs natural-language parsing
@@ -32,6 +39,8 @@ Privacy by design	Explicit database column projection
 Graceful degradation	Manual calculator fallback
 Cost control	Rate limits and daily LLM budget
 Testability	Vitest unit and integration tests
+Maintainability	Modular application architecture
+Versioning	Versioned pricing catalog
 2. Technology Stack
 Layer	Technology	Responsibility
 Frontend	Next.js 15	Application UI and rendering
@@ -42,16 +51,27 @@ AI Model	openai/gpt-oss-120b	Structured intake generation
 Database	Supabase PostgreSQL	Report persistence
 Email	Resend	Transactional report delivery
 Cost Engine	Pure TypeScript	Pricing and optimization
+Charts	Recharts	Financial visualization
+Styling	Tailwind CSS	Responsive UI
 Testing	Vitest	Automated verification
 Deployment	Vercel	Serverless hosting
 CI/CD	GitHub Actions	Automated quality checks
 3. High-Level System Architecture
 
-The system follows a three-layer architecture:
+The system follows a three-layer architecture.
 
-Presentation Layer: Collects workload information and presents optimization results.
-Application Layer: Validates requests, coordinates external services, and manages reports.
-Business Logic Layer: Executes deterministic cost calculations and optimization decisions.
+Presentation Layer
+
+Collects workload information, manages user interactions, and presents optimization results.
+
+Application Layer
+
+Validates requests, coordinates external services, handles API operations, and manages reports.
+
+Business Logic Layer
+
+Executes deterministic cost calculations, model selection, and optimization decisions.
+
 3.1 Architecture Diagram
 mermaid
 flowchart TB
@@ -116,6 +136,7 @@ WorkloadForm	Edit and configure workload lines
 ResultsDashboard	Display costs, savings, and recommendations
 LeadCaptureModal	Collect email and optional business metadata
 LocalStorage	Persist workload configuration locally
+LeverChart	Visualize optimization savings
 Backend
 Module	Responsibility
 /api/intake	AI workload extraction
@@ -130,6 +151,7 @@ cost-engine.ts	Financial calculations
 model-catalog.ts	Provider pricing and model metadata
 rate-limit.ts	Request throttling and budget controls
 report-service.ts	Report persistence and retrieval
+pricing.ts	Pricing normalization and version management
 4. End-to-End Data Flow
 4.1 Natural Language Intake
 
@@ -137,12 +159,11 @@ Users describe their AI workload using plain English.
 
 Example:
 
-We process 10 million tokens per month using GPT models. Around 40% of requests contain repeated prompts, and 20% can run asynchronously.
+"We process 10 million tokens per month using GPT models. Around 40% of requests contain repeated prompts, and 20% can run asynchronously."
 
 The application sends this description to the intake API.
 
-Processing sequence:
-
+Processing Sequence
 Validate request size.
 Apply IP-based rate limiting.
 Check the daily LLM spending budget.
@@ -151,6 +172,7 @@ Call Groq using structured JSON output.
 Normalize the returned data.
 Validate the result using Zod.
 Return structured workload lines or a manual-entry fallback.
+Sequence Diagram
 mermaid
 sequenceDiagram
     participant U as User
@@ -185,6 +207,9 @@ API timeout	12 seconds
 Model temperature	0
 Output format	Structured JSON
 Failure behavior	Manual-entry fallback
+
+These are intended MVP configuration values and should be enforced by the actual implementation.
+
 4.2 Workload Validation
 
 All AI-generated workload data must pass runtime validation before entering the calculation engine.
@@ -213,13 +238,12 @@ Local persistence key:
 text
 meterline_workload_v1
 
-
-Behavior:
-
+Behavior
 Save workload changes locally.
 Restore workload configuration after reload.
 Ignore malformed or incompatible stored data.
 Initialize with DEFAULT_WORKLOAD_LINES when storage is unavailable.
+Validate restored data before using it.
 
 No authentication is required for basic calculator functionality.
 
@@ -228,7 +252,7 @@ No authentication is required for basic calculator functionality.
 
 The cost engine is the core business logic of Meterline.
 
-It must produce identical results for identical inputs.
+It must produce identical results for identical inputs and identical pricing catalog versions.
 
 The engine must not:
 
@@ -238,11 +262,13 @@ Access browser storage.
 Depend on server state.
 Make probabilistic recommendations.
 Perform hidden pricing adjustments.
+Mutate shared model catalog data.
 
 Its input is a validated workload and a versioned model catalog.
 
 Its output is a complete cost and optimization summary.
 
+Computation Pipeline
 text
 WorkloadLine[]
        +
@@ -280,6 +306,8 @@ Must stay frontier	3
 
 The recommended model must meet or exceed the required quality threshold.
 
+Model eligibility must be determined using the versioned model catalog.
+
 Step 2: Prompt Caching
 
 Calculate cache savings using:
@@ -287,12 +315,23 @@ Calculate cache savings using:
 Recommended model input token volume.
 Repeated prefix share.
 Model-specific cache-read pricing.
+Provider-specific cache eligibility.
+Cache-write charges, where applicable.
+
+The engine must not assume every repeated input token is eligible for caching.
+
 Step 3: Batch Pricing
 
-Apply batch pricing to the eligible traffic share.
+Apply batch pricing to eligible traffic.
 
 Only traffic that can tolerate the configured asynchronous execution window is considered batchable.
 
+The calculation must account for:
+
+Batch eligibility.
+Batch input pricing.
+Batch output pricing.
+Provider-specific limitations.
 Step 4: Smart Routing
 
 Route synchronous traffic using a deterministic traffic allocation:
@@ -300,13 +339,17 @@ Route synchronous traffic using a deterministic traffic allocation:
 70% easy requests to the cheapest eligible model.
 30% requests remain on the recommended model.
 
-The routing calculation must preserve the total request and token volume.
+The routing calculation must preserve total request and token volume.
+
+The selected routing model must meet the configured minimum quality requirement for the relevant request category.
 
 Step 5: Meterline Committed Capacity
 
 Apply a flat 20% discount to the remaining optimized list price.
 
 This is presented separately from provider-level optimization savings.
+
+It represents a modeling assumption rather than a guaranteed provider or commercial agreement.
 
 5.3 Cost Calculation Pipeline
 mermaid
@@ -330,30 +373,33 @@ Every selected model must satisfy the required quality tier.
 Traffic allocation must sum to 100%.
 All intermediate costs must remain non-negative.
 The same input and catalog version must always produce the same output.
-
-Formula:
-
+Every optimization must operate on the remaining eligible spend.
+Currency precision must be handled consistently.
+Core Formula
 text
 Total Savings = Current Cost - Optimized Cost
 
 
-The sum of individual savings levers must reconcile with the total savings.
+The sum of individual savings levers must reconcile with total savings.
 
+Pricing Precision
+Preserve sufficient precision during intermediate calculations.
+Avoid floating-point rounding at each optimization stage.
+Round displayed currency values only at the presentation boundary.
+Use consistent currency formatting.
+Record the pricing catalog version used for each report.
 6. API Architecture
 6.1 POST /api/intake
 
 Purpose: Convert natural-language descriptions into structured workload lines.
 
-Request:
-
+Request
 json
 {
   "description": "We process 10 million tokens monthly..."
 }
 
-
-Success response:
-
+Success Response
 json
 {
   "lines": [],
@@ -361,9 +407,7 @@ json
   "fallback": false
 }
 
-
-Fallback response:
-
+Fallback Response
 json
 {
   "lines": [],
@@ -371,9 +415,7 @@ json
   "fallback": true
 }
 
-
-Responsibilities:
-
+Responsibilities
 Request validation.
 Rate limiting.
 Daily spend enforcement.
@@ -381,12 +423,24 @@ LLM invocation.
 Output normalization.
 Zod validation.
 Graceful fallback.
+Error Handling
+
+Expected errors include:
+
+Invalid input.
+Rate limit exceeded.
+Daily budget exhausted.
+AI provider unavailable.
+Request timeout.
+Invalid structured response.
+
+The API must return controlled errors without exposing internal credentials or provider stack traces.
+
 6.2 POST /api/reports
 
 Purpose: Save a completed optimization report and send its share link.
 
-Request:
-
+Request
 json
 {
   "email": "user@example.com",
@@ -395,9 +449,7 @@ json
   "lines": []
 }
 
-
-Response:
-
+Response
 json
 {
   "id": "report_id",
@@ -405,9 +457,7 @@ json
   "emailSent": true
 }
 
-
-Responsibilities:
-
+Responsibilities
 Validate report payload.
 Persist report to Supabase.
 Generate public report URL.
@@ -416,14 +466,15 @@ Return report metadata.
 
 Email delivery failure should not invalidate a successfully persisted report.
 
+The API should distinguish between report persistence success and email delivery status.
+
 6.3 GET /api/reports/[id]
 
 Purpose: Retrieve a public-safe report.
 
 The endpoint must use an explicit database projection.
 
-Allowed fields:
-
+Allowed Fields
 sql
 SELECT
   id,
@@ -441,6 +492,10 @@ Email address.
 Company name.
 Internal metadata.
 Service credentials.
+Private operational information.
+
+Report IDs must be validated before database queries.
+
 6.4 Public Report Page
 
 Route:
@@ -448,13 +503,12 @@ Route:
 text
 /r/[id]
 
-
-Responsibilities:
-
+Responsibilities
 Server-side report retrieval.
 Public report rendering.
 Cost and savings visualization.
 Social sharing metadata.
+Privacy-safe data serialization.
 6.5 Open Graph Image
 
 Route:
@@ -462,9 +516,7 @@ Route:
 text
 /r/[id]/opengraph-image.tsx
 
-
-Responsibilities:
-
+Responsibilities
 Generate a 1200 × 630 PNG.
 Display key report metrics.
 Support social sharing previews.
@@ -488,9 +540,7 @@ company	TEXT	Optional company metadata
 role	TEXT	Optional professional role
 monthly_spend_band	TEXT	Spend classification
 lines	JSONB	Workload configuration
-
-Example:
-
+Example SQL
 sql
 CREATE TABLE public.reports (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -502,20 +552,32 @@ CREATE TABLE public.reports (
     lines JSONB NOT NULL
 );
 
-Database Security
+7.3 Database Security
 Never expose the Supabase service role key to the browser.
 Restrict database access through server-side code.
 Configure appropriate RLS policies.
 Use explicit public report projections.
 Validate report IDs before querying.
 Define retention and deletion policies for personal information.
+Restrict public database access to approved report fields.
+7.4 Report Reproducibility
+
+Reports should preserve the pricing catalog version and relevant calculation assumptions.
+
+This allows the system to distinguish between:
+
+Original calculation results.
+Current provider pricing.
+Updated optimization assumptions.
+
+Historical reports should not silently change when model prices are updated.
+
 8. External Service Integration
 8.1 Groq API
 
 Groq is used only for natural-language workload extraction.
 
-Configuration:
-
+Configuration
 Parameter	Value
 Provider	Groq
 Model	openai/gpt-oss-120b
@@ -524,6 +586,8 @@ Output	JSON
 Timeout	12 seconds
 
 The model catalog is injected into the extraction prompt to constrain generated provider and model identifiers.
+
+The resulting output must pass normalization and Zod validation.
 
 8.2 Supabase
 
@@ -550,19 +614,22 @@ Security is applied at the API, database, and data serialization layers.
 
 The following credentials are server-side only:
 
-text
-GROQ_API_KEY
-SUPABASE_SERVICE_ROLE_KEY
-RESEND_API_KEY
+env
+GROQ_API_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+RESEND_API_KEY=
 
 
-Never use these credentials in:
+Never expose these credentials in:
 
 Client components.
 Public environment variables.
 Browser bundles.
 Public API responses.
 Logs or analytics events.
+
+Only non-sensitive configuration should use the NEXT_PUBLIC_ prefix.
+
 9.2 Abuse Prevention
 Threat	Mitigation
 Excessive AI requests	IP-based rate limiting
@@ -573,6 +640,7 @@ Invalid model identifiers	Catalog allowlist
 Malformed AI responses	Zod validation
 PII exposure	Explicit SQL projection
 Database abuse	Server-side validation and access policies
+Duplicate report creation	Idempotency controls where required
 9.3 Reliability and Graceful Degradation
 
 The calculator must remain functional when external services are unavailable.
@@ -582,7 +650,7 @@ Missing Groq API key	Manual input
 Groq timeout	Manual input
 LLM schema failure	Manual input
 Daily budget exhausted	Manual input
-Supabase unavailable	Return controlled persistence error
+Supabase unavailable	Controlled persistence error
 Resend unavailable	Preserve report and handle email failure
 Corrupt localStorage	Load default workload
 10. Frontend Architecture
@@ -601,7 +669,7 @@ flowchart TD
 
 10.2 Results Dashboard
 
-The dashboard should present:
+The dashboard should present the following.
 
 Key Performance Indicators
 Current monthly spend.
@@ -625,6 +693,8 @@ Quality tier.
 Optimization explanation.
 
 All displayed values must come from the deterministic cost engine.
+
+The frontend must not independently generate financial recommendations.
 
 11. Performance and Scalability
 
@@ -716,6 +786,7 @@ Smart routing.
 Capacity discounts.
 Total savings reconciliation.
 Input validation.
+Pricing precision.
 12.2 Integration Testing
 
 Test:
@@ -738,7 +809,10 @@ expect(summary.totalSavings).toBeCloseTo(
 );
 
 expect(
-  summary.leverSavings.reduce((sum, lever) => sum + lever.savings, 0)
+  summary.leverSavings.reduce(
+    (sum, lever) => sum + lever.savings,
+    0
+  )
 ).toBeCloseTo(summary.totalSavings);
 
 
@@ -846,6 +920,7 @@ SUPABASE_SERVICE_ROLE_KEY=
 
 # Resend
 RESEND_API_KEY=
+RESEND_FROM_EMAIL=
 
 # Application
 NEXT_PUBLIC_APP_URL=http://localhost:3000
@@ -855,6 +930,8 @@ LLM_DAILY_SPEND_CAP_USD=5.00
 
 
 Only public, non-sensitive configuration should use the NEXT_PUBLIC_ prefix.
+
+Never commit .env.local or production credentials.
 
 15. Architectural Trade-offs
 Decision	Selected Approach	Alternative	Reason
@@ -866,18 +943,70 @@ Computation	TypeScript	LLM-generated calculations	Reproducibility and auditabili
 Persistence	PostgreSQL	JSON files	Reliable report storage
 Email	Resend	Custom SMTP	Managed transactional delivery
 Deployment	Vercel	Self-hosted infrastructure	Simplified serverless deployment
+Validation	Zod	Manual validation	Consistent runtime validation
 16. Future Architectural Improvements
 
-Beyond the initial scaling roadmap, the following features can improve the platform:
+Beyond the initial scaling roadmap, the following features can improve the platform.
 
-Historical Cost Tracking: Compare actual AI expenditure against previous optimization reports.
-Provider Price Monitoring: Automatically detect changes in model pricing.
-Multi-Provider Optimization: Expand the catalog to cover additional inference providers.
-Scenario Simulation: Compare different traffic distributions and quality requirements.
-Team Workspaces: Introduce authentication and collaborative workload management.
-Cost Anomaly Detection: Identify unexpected increases in AI infrastructure spending.
-Audit History: Preserve model catalog versions and calculation inputs for reproducibility.
-17. Final Architecture Summary
+Historical Cost Tracking
+
+Compare actual AI expenditure against previous optimization reports.
+
+Provider Price Monitoring
+
+Automatically detect changes in model pricing.
+
+Multi-Provider Optimization
+
+Expand the catalog to cover additional inference providers.
+
+Scenario Simulation
+
+Compare different traffic distributions and quality requirements.
+
+Team Workspaces
+
+Introduce authentication and collaborative workload management.
+
+Cost Anomaly Detection
+
+Identify unexpected increases in AI infrastructure spending.
+
+Audit History
+
+Preserve model catalog versions and calculation inputs for reproducibility.
+
+Usage Import Integrations
+
+Allow users to upload provider billing exports and usage CSV files.
+
+17. Operational Maintenance
+
+To keep Meterline reliable after the initial MVP release, the following maintenance practices are recommended.
+
+Area	Maintenance Activity
+Model pricing	Verify provider prices periodically
+Model catalog	Update supported models and metadata
+Dependencies	Apply security and compatibility updates
+Testing	Run automated tests before merging
+Database	Monitor performance and maintain backups
+API security	Review rate limits and abuse controls
+AI spending	Monitor daily budget consumption
+Reports	Review privacy and retention policies
+Deployment	Monitor production errors and availability
+Documentation	Update technical documentation with implementation changes
+17.1 Release Process
+Create a feature branch.
+Implement the change.
+Add or update automated tests.
+Run linting and TypeScript checks.
+Open a pull request.
+Verify GitHub Actions.
+Review the implementation.
+Merge into main.
+Deploy to Vercel.
+Verify production functionality.
+18. Final Architecture Summary
 
 Meterline Cost Optimizer separates probabilistic AI interpretation from deterministic financial decision-making.
 
@@ -890,8 +1019,16 @@ Transparent optimization recommendations.
 Controlled AI operating costs.
 Privacy-conscious public reporting.
 Graceful operation during AI outages.
+Reproducible historical calculations.
 A straightforward path from MVP to production scale.
+Core Architectural Rule
 
-Core architectural rule: The LLM may interpret the workload, but it must never decide the financial outcome.
+The LLM may interpret the workload, but it must never decide the financial outcome.
 
 That separation is the foundation of Meterline's reliability, auditability, and long-term scalability.
+
+<p align="center">
+<strong>Meterline Cost Optimizer</strong>
+<br />
+Transparent. Deterministic. Built for better AI economics.
+</p>
